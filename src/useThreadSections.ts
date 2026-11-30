@@ -16,7 +16,7 @@ import { createSection, moveThreadToSection, normalizeSections, type ThreadSecti
 type SectionsRpc = ReturnType<typeof useRpc<typeof bbSidebarRpcContract>>;
 type SectionOp = z.input<(typeof bbSidebarRpcContract)["updateThreadSections"]["input"]>;
 
-// One in-memory store shared by every caller, so sections work even when localStorage throws.
+// One in-memory store shared by every caller, so sections work even when browser storage throws.
 let current: ThreadSection[] | null = null;
 let requestSeq = 0;
 const listeners = new Set<() => void>();
