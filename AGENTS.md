@@ -65,7 +65,7 @@ Do not adopt the SDK's thread menu components for this sidebar.
 
 The sidebar RPC contract and its schemas live in shared `src/contract.ts` as
 `bbSidebarRpcContract`. App code imports its types with `import type`. The
-contract re-exports all six realtime channels from `src/realtime-channels.ts`;
+contract re-exports all seven realtime channels from `src/realtime-channels.ts`;
 browser value imports use that pure module to avoid loading schemas. The host
 port contract lives in `src/port-scan-contract.ts`.
 
@@ -77,6 +77,7 @@ port contract lives in `src/port-scan-contract.ts`.
   thread loading, and locks for pin/parent changes.
 - `server-project-icons`: icon resolution, caches, overrides, and uploads.
 - `server-project-colors`: project color reads and writes.
+- `server-thread-sections`: thread section reads, ops, legacy import, and deleted-thread cleanup.
 - `server-project-management`: project names, paths, and removal.
 - `server-settle-cleanup`: cleanup previews, cleanup, and runtime reclaim.
 - `server-settle-actions`: tree settle, return to Active, and Undo snapshots.

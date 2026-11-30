@@ -4,3 +4,4 @@ export const SIDEBAR_SETTINGS_CHANNEL = "sidebar-settings";
 export const PROJECT_COLORS_CHANNEL = "project-colors";
 export const PROJECT_ICONS_CHANNEL = "project-icons";
 export const RATE_LIMITS_CHANNEL = "rate-limits";
+export const THREAD_SECTIONS_CHANNEL = "thread-sections";

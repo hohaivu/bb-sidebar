@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, vi } from "vitest";
 import { cleanup } from "@testing-library/react";
 import { resetProjectFaviconsForTests } from "./ProjectFavicon";
+import { resetThreadSectionsForTests } from "./useThreadSections";
 import { resetTitleGenerationForTests } from "./title-generation-state";
 import { resetWorkingEmptyLineForTests } from "./working-empty-lines";
 
@@ -10,6 +11,7 @@ function resetAppState() {
   resetProjectFaviconsForTests();
   resetTitleGenerationForTests();
   resetWorkingEmptyLineForTests();
+  resetThreadSectionsForTests();
   localStorage.clear();
   sessionStorage.clear();
 }

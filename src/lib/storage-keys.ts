@@ -14,7 +14,7 @@ export const STORAGE_KEYS = {
   projectScope: { key: "bb-sidebar:project-scope:v1", evictionPriority: 85 },
   // Project shortcuts saved on this device, in pin order.
   pinnedProjects: { key: "bb-sidebar:pinned-projects:v1", evictionPriority: 90 },
-  // User-named section shelves of threads, on this device. The key keeps its old "thread-sessions" name so saved sections still load.
+  // Cache of the server-stored section shelves, and the legacy import source. The key keeps its old "thread-sessions" name so saved sections still load.
   threadSections: { key: "bb-sidebar:thread-sessions:v1", evictionPriority: 89 },
   // Project slots in the Active shelf's project view, on this device.
   projectOrder: { key: "bb-sidebar:project-order:v1", evictionPriority: 88 },
