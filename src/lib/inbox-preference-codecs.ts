@@ -1,12 +1,11 @@
 import { isActiveSortMode } from "../inbox-layout";
 import type { ActiveSortMode } from "../inbox-layout";
 import { normalizeSections, type ThreadSection } from "../thread-sections";
-import { BROWSER_EVENTS } from "./browser-events";
 import type { ShelfExpansionState } from "../ThreadInboxView";
 import { MAX_CHILD_EXPANSION, pruneChildExpansion } from "./safe-storage";
-import { readStorageRaw } from "./storage-codec";
+import { readStorageRaw, type StorageCodec } from "./storage-codec";
 import { STORAGE_KEYS } from "./storage-keys";
-import { sharedPreferenceEvents, type PreferenceCodec } from "./use-persisted-preference";
+import type { PreferenceCodec } from "./use-persisted-preference";
 
 export const projectScopeCodec: PreferenceCodec<string[]> = {
   storage: "session",
@@ -115,9 +114,8 @@ const isThreadSection = (value: unknown): value is ThreadSection => {
   );
 };
 
-// Several components share these sections, so writes notify and storage events re-read.
-export const threadSectionsCodec: PreferenceCodec<ThreadSection[]> = {
-  fallback: () => [],
+// Best-effort cache of the server sections, and the source of the one-time legacy import.
+export const threadSectionsCodec: StorageCodec<ThreadSection[]> = {
   decode: (stored) => {
     if (!stored) return null;
     const parsed: unknown = JSON.parse(stored);
@@ -125,5 +123,4 @@ export const threadSectionsCodec: PreferenceCodec<ThreadSection[]> = {
   },
   encode: JSON.stringify,
   prune: normalizeSections,
-  ...sharedPreferenceEvents(BROWSER_EVENTS.threadSectionsChanged),
 };

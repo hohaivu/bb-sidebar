@@ -16,7 +16,19 @@ export {
   PROJECT_COLORS_CHANNEL,
   PROJECT_ICONS_CHANNEL,
   RATE_LIMITS_CHANNEL,
+  THREAD_SECTIONS_CHANNEL,
 } from "./realtime-channels";
+
+const threadSectionSchema = z
+  .object({
+    id: z.string().trim().min(1),
+    name: z.string().trim().min(1).max(60),
+    threadIds: z.array(z.string().trim().min(1)),
+    expanded: z.boolean(),
+  })
+  .strict();
+const threadSectionsOutput = z.object({ sections: z.array(threadSectionSchema) });
+const threadIdField = z.string().trim().min(1);
 
 export const openPortSchema = z.object({
   port: z.number().int().min(1).max(65535),
@@ -242,6 +254,32 @@ export const bbSidebarRpcContract = defineRpcContract({
   regenerateTitle: {
     input: threadIdSchema.strict(),
     output: z.object({ title: z.string().min(1).max(100) }).strict(),
+  },
+  listThreadSections: {
+    input: z.object({}).strict(),
+    output: threadSectionsOutput.extend({ stored: z.boolean() }),
+  },
+  updateThreadSections: {
+    input: z.discriminatedUnion("op", [
+      z
+        .object({ op: z.literal("move"), threadId: threadIdField, sectionId: z.string().trim().min(1).nullable() })
+        .strict(),
+      z
+        .object({
+          op: z.literal("create"),
+          id: z.string().trim().min(1),
+          name: z.string().trim().min(1).max(60),
+          threadId: threadIdField,
+        })
+        .strict(),
+      z.object({ op: z.literal("toggle"), sectionId: z.string().trim().min(1) }).strict(),
+      z.object({ op: z.literal("remove"), threadIds: z.array(threadIdField) }).strict(),
+    ]),
+    output: threadSectionsOutput,
+  },
+  importThreadSections: {
+    input: z.object({ sections: z.array(threadSectionSchema) }).strict(),
+    output: threadSectionsOutput,
   },
   getProjectColors: {
     input: z.object({}).strict(),

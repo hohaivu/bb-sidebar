@@ -11,6 +11,7 @@ import { createServerSettings, INSTALL_DEFAULTS_MIGRATIONS } from "./server-sett
 import { createServerLifecycle, LIFECYCLE_BACKFILLS_MIGRATION } from "./server-lifecycle";
 import { createServerProjectIcons } from "./server-project-icons";
 import { createServerProjectColors } from "./server-project-colors";
+import { createServerThreadSections } from "./server-thread-sections";
 import { createServerProjectManagement } from "./server-project-management";
 import { createServerSettleCleanup } from "./server-settle-cleanup";
 import { createServerSettleActions } from "./server-settle-actions";
@@ -113,6 +114,10 @@ const migrations = [
    VALUES (1, '', 1, 6, 1, 3, 1)`,
   LIFECYCLE_BACKFILLS_MIGRATION,
   ...INSTALL_DEFAULTS_MIGRATIONS,
+  `CREATE TABLE IF NOT EXISTS thread_sections (
+     id             INTEGER PRIMARY KEY CHECK (id = 1),
+     sections_json  TEXT NOT NULL
+   )`,
 ];
 
 export default async function plugin(bb: BbPluginApi) {
@@ -129,6 +134,7 @@ export default async function plugin(bb: BbPluginApi) {
   const settings = await createServerSettings(ctx);
   const icons = createServerProjectIcons(ctx);
   const colors = createServerProjectColors(ctx);
+  const sections = createServerThreadSections(ctx);
   const projects = createServerProjectManagement(ctx, icons);
   const lifecycle = createServerLifecycle(ctx);
   const cleanup = createServerSettleCleanup(ctx, lifecycle, threadPortActions, getOpenPorts);
@@ -144,7 +150,7 @@ export default async function plugin(bb: BbPluginApi) {
     getOpenPorts,
     threadPullRequests,
     regenerateTitle,
-    { icons, colors, projects, settle },
+    { icons, colors, projects, settle, sections },
   );
   const { resolveProjectIcon } = icons;
   const { wakeAncestors, clearSettlingState, clear } = lifecycle;
@@ -190,6 +196,7 @@ export default async function plugin(bb: BbPluginApi) {
   // thread reusing the id, and stale rows accumulate otherwise.
   ctx.bb.events.on("thread.deleted", ({ thread }) => {
     clear(thread.id);
+    sections.removeThread(thread.id);
     const removed = ctx.db.prepare(`DELETE FROM inbox_order WHERE thread_id = ?`).run(thread.id);
     if (removed.changes > 0) {
       ctx.bb.realtime.publish(INBOX_ORDER_CHANNEL, {});
