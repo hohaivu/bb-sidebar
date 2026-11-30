@@ -19,10 +19,18 @@ type SectionOp = z.input<(typeof bbSidebarRpcContract)["updateThreadSections"]["
 // One in-memory store shared by every caller, so sections work even when browser storage throws.
 let current: ThreadSection[] | null = null;
 let requestSeq = 0;
+// Until the first successful list/import, the browser copy is the only source; ops wait in `queued`.
+let bootstrapped = false;
+let bootstrapping: Promise<void> | null = null;
+let queued: SectionOp[] = [];
+let legacy: ThreadSection[] | null = null;
 const listeners = new Set<() => void>();
 
 function getSections(): ThreadSection[] {
-  current ??= readStoredValue(STORAGE_KEYS.threadSections.key, threadSectionsCodec) ?? [];
+  if (current === null) {
+    legacy = readStoredValue(STORAGE_KEYS.threadSections.key, threadSectionsCodec) ?? [];
+    current = legacy;
+  }
   return current;
 }
 
@@ -41,21 +49,43 @@ function subscribe(listener: () => void) {
 export function resetThreadSectionsForTests() {
   current = null;
   requestSeq = 0;
+  bootstrapped = false;
+  bootstrapping = null;
+  queued = [];
+  legacy = null;
   listeners.clear();
 }
 
-async function refresh(rpc: SectionsRpc, importLegacy = false) {
+function bootstrap(rpc: SectionsRpc) {
+  bootstrapping ??= (async () => {
+    try {
+      getSections();
+      const result = await rpc.call("listThreadSections", {});
+      // The server keeps the first import, so a row another client already saved wins.
+      const server =
+        !result.stored && legacy && legacy.length > 0
+          ? (await rpc.call("importThreadSections", { sections: legacy })).sections
+          : result.sections;
+      bootstrapped = true;
+      setStore(server);
+      const pending = queued;
+      queued = [];
+      for (const op of pending) void update(rpc, op);
+    } catch {
+      // Keep the browser copy and queued ops; the next mount, realtime event or reconnect retries.
+    } finally {
+      bootstrapping = null;
+    }
+  })();
+  return bootstrapping;
+}
+
+async function refresh(rpc: SectionsRpc) {
+  if (!bootstrapped) return bootstrap(rpc);
   const seq = ++requestSeq;
   try {
     const result = await rpc.call("listThreadSections", {});
-    if (seq !== requestSeq) return;
-    const local = getSections();
-    if (importLegacy && !result.stored && local.length > 0) {
-      const imported = await rpc.call("importThreadSections", { sections: local });
-      if (seq === requestSeq) setStore(imported.sections);
-      return;
-    }
-    setStore(result.sections);
+    if (seq === requestSeq) setStore(result.sections);
   } catch {
     // Keep the cached sections while the backend is reloading.
   }
@@ -74,9 +104,13 @@ function localOp(sections: readonly ThreadSection[], op: SectionOp): ThreadSecti
 }
 
 async function update(rpc: SectionsRpc, op: SectionOp) {
+  setStore(normalizeSections(localOp(getSections(), op)));
+  if (!bootstrapped) {
+    queued.push(op);
+    return;
+  }
   // Any list read that started before this write is stale.
   requestSeq += 1;
-  setStore(normalizeSections(localOp(getSections(), op)));
   try {
     const result = await rpc.call("updateThreadSections", op);
     requestSeq += 1;
@@ -95,7 +129,7 @@ export function useThreadSections(snapshot?: Pick<ReturnType<typeof useSidebarTh
   const connection = useRealtimeConnectionState();
   const previousConnection = useRef(connection);
   useEffect(() => {
-    if (owner) void refresh(rpc, true);
+    if (owner) void refresh(rpc);
   }, [owner, rpc]);
   useRealtime(THREAD_SECTIONS_CHANNEL, () => {
     if (owner) void refresh(rpc);

@@ -7,9 +7,17 @@ type SectionOp = Parameters<ServerHandlers["updateThreadSections"]>[0];
 function applyOp(current: ThreadSection[], op: SectionOp): ThreadSection[] {
   switch (op.op) {
     case "move":
+      // Another client may have emptied the target; failing lets the caller refetch instead of silently unsectioning.
+      if (op.sectionId !== null && !current.some((section) => section.id === op.sectionId)) {
+        throw new Error("That section no longer exists");
+      }
       return moveThreadToSection(current, op.threadId, op.sectionId);
-    case "create":
-      return createSection(current, op.name.trim(), op.threadId, op.id);
+    case "create": {
+      const name = op.name.trim();
+      const joins = current.some((section) => section.name.toLowerCase() === name.toLowerCase());
+      if (!joins && current.some((section) => section.id === op.id)) throw new Error("Section id already in use");
+      return createSection(current, name, op.threadId, op.id);
+    }
     case "toggle":
       return current.map((section) =>
         section.id === op.sectionId ? { ...section, expanded: !section.expanded } : section,
